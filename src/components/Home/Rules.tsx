@@ -8,7 +8,10 @@ export default function Rules({ onClose }: { onClose: () => void }) {
       <div className="rules-modal pixel-border">
         <h2>📜 How the Game Works</h2>
         <ul>
-          <li>🎯 Answer fresh AI questions on a 6x6 board of 36 tiles.</li>
+          <li>
+            🎯 Answer fresh general knowledge questions on a 6x6 board of 36
+            tiles.
+          </li>
           <li>⏳ You have 20 minutes to finish the game.</li>
           <li>💎 Earn a point for each correct answer. Reach 10 to win!</li>
           <li>❌ 5 mistakes and it&apos;s game over, whatever your score!</li>
@@ -30,7 +33,9 @@ export default function Rules({ onClose }: { onClose: () => void }) {
               </li>
             </ul>
           </li>
-          <li>🧠 Your score sets your level, from Sleepy Pixel to Pixel Genius.</li>
+          <li>
+            🧠 Your score sets your level, from Sleepy Pixel to Pixel Genius.
+          </li>
           <li>🏅 Answer all correctly with no errors to earn a badge!</li>
         </ul>
         <button className="button" onClick={onClose}>
