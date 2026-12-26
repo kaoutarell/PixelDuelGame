@@ -57,10 +57,10 @@ Answer all 36 correctly to earn the 🏅 **Perfect Badge**.
 
 ## 🤖 How Questions Are Made
 
-`src/app/api/questions/route.ts` makes two Gemini calls per game:
+`src/app/api/questions/route.ts` makes three calls per game to a free Gemini model:
 
 1. **Write:** 11 candidate questions per category on randomly chosen topics.
-2. **Check:** a second call answers each one without seeing the answer key. Questions where it disagrees, is unsure, or finds more than one valid option are thrown away.
+2. **Check twice, without the answer key:** one call solves every question, the other judges each option separately to catch questions with a second arguable answer. Only questions that pass both are kept.
 
 If there are not enough verified questions, or the AI is unavailable, the built-in questions in `src/components/Board/Questions.tsx` fill the board.
 

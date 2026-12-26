@@ -42,7 +42,7 @@ export default function Loading({
       </div>
       <p role="status">
         The AI is writing new questions and double-checking every answer. This
-        can take up to a minute.
+        usually takes about 10 seconds.
       </p>
       <button className="button" onClick={() => skipWait.current()}>
         📼 Skip the wait

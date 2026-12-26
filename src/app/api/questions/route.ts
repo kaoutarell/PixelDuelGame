@@ -10,8 +10,10 @@ import {
 
 export const maxDuration = 60;
 
-const MODEL = "gemini-3.8-flash"; // has a free tier
-const BUDGET_MS = 55_000; // both AI calls together, below maxDuration
+// Free tier, and fast. The bigger free models are often overloaded or take longer
+// than a player (or a serverless function) can wait.
+const MODEL = "gemini-3.5-flash-lite";
+const ATTEMPT_MS = 25_000; // two steps in a row stay below maxDuration
 const CANDIDATES = PER_CATEGORY + 2; // spares for questions the checker rejects
 
 const TOPICS: Record<Category, { brief: string; topics: string[] }> = {
@@ -30,7 +32,7 @@ const TOPICS: Record<Category, { brief: string; topics: string[] }> = {
   },
   riddle: {
     brief:
-      "Short 'what am I' style riddles and wordplay. The wrong options must clearly fail at least one clue.",
+      "Short 'what am I' style riddles and wordplay. The wrong options must be things that plainly contradict the clues. Never use a near miss that also fits, such as a saw for something with teeth, a globe for a map, or a potato for something with eyes.",
     topics: ["household objects", "nature", "time", "letters and words", "body parts", "weather", "animals", "food", "tools", "light and shadow", "travel", "music", "books", "water", "clothing", "games"],
   },
 };
@@ -47,11 +49,22 @@ const Generated = z.object({
   ),
 });
 
-const Checked = z.object({
+const Solved = z.object({
   results: z.array(
     z.object({
       id: z.number().describe("The question's id"),
       verdict: z.enum(["A", "B", "C", "unsure"]),
+    })
+  ),
+});
+
+const Judged = z.object({
+  results: z.array(
+    z.object({
+      id: z.number().describe("The question's id"),
+      aFits: z.boolean(),
+      bFits: z.boolean(),
+      cFits: z.boolean(),
     })
   ),
 });
@@ -70,30 +83,57 @@ function rateLimited(ip: string): boolean {
   return hit.count > MAX_REQUESTS;
 }
 
+/** Hard time limit: rejects on time even if the request itself ignores its signal. */
+async function withDeadline<T>(
+  parent: AbortSignal,
+  run: (signal: AbortSignal) => Promise<T>
+): Promise<T> {
+  const controller = new AbortController();
+  let stop = () => {};
+  const stopped = new Promise<never>((_, reject) => {
+    stop = () => {
+      reject(new Error("Stopped waiting for the model"));
+      controller.abort();
+    };
+  });
+  const timer = setTimeout(stop, ATTEMPT_MS);
+  parent.addEventListener("abort", stop);
+  try {
+    return await Promise.race([run(controller.signal), stopped]);
+  } finally {
+    clearTimeout(timer);
+    parent.removeEventListener("abort", stop);
+  }
+}
+
 async function ask<T extends z.ZodType>(
   client: GoogleGenAI,
-  signal: AbortSignal,
+  parent: AbortSignal,
   schema: T,
   thinking: "low" | "medium",
   system: string,
   prompt: string
 ): Promise<z.infer<T>> {
-  const interaction = await client.interactions.create(
-    {
-      model: MODEL,
-      store: false,
-      system_instruction: system,
-      input: prompt,
-      generation_config: { thinking_level: thinking },
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: z.toJSONSchema(schema),
+  const startedAt = Date.now();
+  const interaction = await withDeadline(parent, (signal) =>
+    client.interactions.create(
+      {
+        model: MODEL,
+        store: false,
+        system_instruction: system,
+        input: prompt,
+        generation_config: { thinking_level: thinking },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: z.toJSONSchema(schema),
+        },
       },
-    },
-    // No retries: they would use up the small free quota even faster.
-    { signal, retries: { strategy: "none" } }
+      // Retrying a busy model only wastes time and free quota.
+      { signal, retries: { strategy: "none" } }
+    )
   );
+  console.info(`${MODEL} answered in ${Date.now() - startedAt}ms`);
   return schema.parse(JSON.parse(interaction.output_text ?? ""));
 }
 
@@ -131,30 +171,52 @@ Each question is at most 140 characters and each option at most 40, in plain tex
   });
 }
 
-/** A second call answers every question without seeing the key; only matches survive. */
+/**
+ * Two independent checks, neither of which sees the answer key: one solves each
+ * question, the other judges every option on its own to catch questions with a
+ * second arguable answer. A question must pass both.
+ */
 async function verify(
   client: GoogleGenAI,
   signal: AbortSignal,
   candidates: Question[]
 ): Promise<Question[]> {
-  const { results } = await ask(
-    client,
-    signal,
-    Checked,
-    "medium",
-    "You check quiz questions before they reach players. Solve each question yourself, working out any calculation. Reply with the letter of the correct option. Reply 'unsure' if no option is right, more than one could reasonably be argued, the wording is ambiguous, or you are not certain.",
-    candidates
-      .map(
-        (q, id) =>
-          `id ${id}: ${q.question}\nA) ${q.options[0]}\nB) ${q.options[1]}\nC) ${q.options[2]}`
-      )
-      .join("\n\n")
+  const sheet = candidates
+    .map(
+      (q, id) =>
+        `id ${id}: ${q.question}\nA) ${q.options[0]}\nB) ${q.options[1]}\nC) ${q.options[2]}`
+    )
+    .join("\n\n");
+
+  const [solved, judged] = await Promise.all([
+    ask(
+      client,
+      signal,
+      Solved,
+      "medium",
+      "You check quiz questions before they reach players. Solve each question yourself, working out any calculation. Reply with the letter of the correct option. Reply 'unsure' if no option is right, the wording is ambiguous, experts dispute the answer, or you are not certain.",
+      sheet
+    ),
+    ask(
+      client,
+      signal,
+      Judged,
+      "medium",
+      "You look for quiz questions with more than one defensible answer. For each question, take every option on its own, as if it were the only one offered, and decide whether a player could reasonably argue that it answers the question. Mark it true if it could, even when another option is the better or more traditional answer. Take riddle clues literally: for 'What has one eye but cannot see?', a needle, a potato and a hurricane all fit.",
+      sheet
+    ),
+  ]);
+
+  const verdicts = new Map(solved.results.map((r) => [r.id, r.verdict]));
+  const fits = new Map(
+    judged.results.map((r) => [r.id, [r.aFits, r.bFits, r.cFits]])
   );
-  const verdicts = new Map(results.map((r) => [r.id, r.verdict]));
   return candidates.filter((q, id) => {
-    const verdict = verdicts.get(id);
-    if (!verdict || verdict === "unsure") return false;
-    return q.options["ABC".indexOf(verdict)] === q.answer;
+    const key = q.options.indexOf(q.answer);
+    return (
+      verdicts.get(id) === "ABC"[key] &&
+      fits.get(id)?.every((fit, option) => fit === (option === key))
+    );
   });
 }
 
@@ -170,12 +232,8 @@ export async function POST(request: Request) {
 
   try {
     const client = new GoogleGenAI({ apiKey });
-    const signal = AbortSignal.any([
-      AbortSignal.timeout(BUDGET_MS),
-      request.signal,
-    ]);
-    const candidates = await generate(client, signal);
-    const questions = await verify(client, signal, candidates);
+    const candidates = await generate(client, request.signal);
+    const questions = await verify(client, request.signal, candidates);
     return Response.json({ questions });
   } catch (error) {
     // Includes 429 when the free quota is used up: the classic questions take over.
