@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import {
   CATEGORIES,
@@ -11,9 +10,9 @@ import {
 
 export const maxDuration = 60;
 
-const MODEL = "claude-opus-5-6";
-const BUDGET_MS = 50_000; // both AI calls together, below maxDuration
-const CANDIDATES = PER_CATEGORY + 3; // spares for questions the checker rejects
+const MODEL = "gemini-3.8-flash"; // has a free tier
+const BUDGET_MS = 55_000; // both AI calls together, below maxDuration
+const CANDIDATES = PER_CATEGORY + 2; // spares for questions the checker rejects
 
 const TOPICS: Record<Category, { brief: string; topics: string[] }> = {
   math: {
@@ -39,6 +38,7 @@ const TOPICS: Record<Category, { brief: string; topics: string[] }> = {
 const Generated = z.object({
   questions: z.array(
     z.object({
+      category: z.enum(CATEGORIES),
       question: z.string(),
       correct: z.string(),
       wrong1: z.string(),
@@ -56,10 +56,9 @@ const Checked = z.object({
   ),
 });
 
-// Best-effort brake on one visitor burning API credit. It is per server
-// instance, so the real ceiling is the spend limit set in the Claude Console.
+// Best-effort brake (per server instance) on one visitor using up the free quota.
 const WINDOW_MS = 60 * 60 * 1000;
-const MAX_REQUESTS = 60; // 15 games an hour (4 requests each)
+const MAX_REQUESTS = 15; // one request per game
 const hits = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimited(ip: string): boolean {
@@ -72,43 +71,48 @@ function rateLimited(ip: string): boolean {
 }
 
 async function ask<T extends z.ZodType>(
-  client: Anthropic,
+  client: GoogleGenAI,
   signal: AbortSignal,
   schema: T,
-  effort: "low" | "medium",
+  thinking: "low" | "medium",
   system: string,
   prompt: string
 ): Promise<z.infer<T>> {
-  const response = await client.beta.messages.parse(
+  const interaction = await client.interactions.create(
     {
       model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort, format: betaZodOutputFormat(schema) },
-      system,
-      messages: [{ role: "user", content: prompt }],
+      store: false,
+      system_instruction: system,
+      input: prompt,
+      generation_config: { thinking_level: thinking },
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: z.toJSONSchema(schema),
+      },
     },
-    { signal }
+    // No retries: they would use up the small free quota even faster.
+    { signal, retries: { strategy: "none" } }
   );
-  if (response.stop_reason !== "end_turn" || !response.parsed_output) {
-    throw new Error(`No usable output: ${response.stop_reason}`);
-  }
-  return response.parsed_output;
+  return schema.parse(JSON.parse(interaction.output_text ?? ""));
 }
 
-async function generate(client: Anthropic, signal: AbortSignal, type: Category) {
-  const { brief, topics } = TOPICS[type];
+async function generate(client: GoogleGenAI, signal: AbortSignal) {
+  const briefs = CATEGORIES.map((type) => {
+    const { brief, topics } = TOPICS[type];
+    return `- ${type}: ${brief} Topics: ${shuffle(topics).slice(0, 6).join(", ")}.`;
+  }).join("\n");
+
   const { questions } = await ask(
     client,
     signal,
     Generated,
     "low",
     "You write multiple-choice questions for Pixel Duel, a family-friendly quiz board game played on phones. Accuracy matters more than cleverness: only write a question when you are certain of the answer, exactly one option is correct, and the answer will not change over time. Avoid records, rankings, current office holders and anything experts dispute.",
-    `Write ${CANDIDATES} different questions.
-Category: ${brief}
-Spread them over these topics: ${shuffle(topics).slice(0, 6).join(", ")}.
-Mix the difficulty: a third easy, a third medium, a third hard.
+    `Write ${CANDIDATES} different questions for each of these ${CATEGORIES.length} categories, ${CANDIDATES * CATEGORIES.length} in total:
+${briefs}
+
+In every category, mix the difficulty: a third easy, a third medium, a third hard.
 Each question is at most 140 characters and each option at most 40, in plain text without markdown or LaTeX. Wrong options must be believable but definitely wrong. The question must not give the answer away.`
   );
 
@@ -118,7 +122,7 @@ Each question is at most 140 characters and each option at most 40, in plain tex
     if (!distinct || options.includes("") || !q.question.trim()) return [];
     return [
       {
-        type,
+        type: q.category,
         question: q.question.trim(),
         options: shuffle(options),
         answer: options[0],
@@ -129,7 +133,7 @@ Each question is at most 140 characters and each option at most 40, in plain tex
 
 /** A second call answers every question without seeing the key; only matches survive. */
 async function verify(
-  client: Anthropic,
+  client: GoogleGenAI,
   signal: AbortSignal,
   candidates: Question[]
 ): Promise<Question[]> {
@@ -155,12 +159,8 @@ async function verify(
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  const category = CATEGORIES.find((c) => c === body?.category);
-  if (!category) {
-    return Response.json({ error: "Unknown category" }, { status: 400 });
-  }
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
     return Response.json({ error: "AI is not configured" }, { status: 503 });
   }
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
@@ -169,24 +169,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const client = new Anthropic({ maxRetries: 1 });
+    const client = new GoogleGenAI({ apiKey });
     const signal = AbortSignal.any([
       AbortSignal.timeout(BUDGET_MS),
       request.signal,
     ]);
-    const candidates = await generate(client, signal, category);
+    const candidates = await generate(client, signal);
     const questions = await verify(client, signal, candidates);
-    return Response.json({ questions: questions.slice(0, PER_CATEGORY) });
+    return Response.json({ questions });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) {
-      console.error("Claude API key was rejected");
-    } else if (error instanceof Anthropic.RateLimitError) {
-      console.error("Claude API rate limit reached");
-    } else if (error instanceof Anthropic.APIError) {
-      console.error(`Claude API error ${error.status}: ${error.message}`);
-    } else {
-      console.error("Question generation failed:", error);
-    }
+    // Includes 429 when the free quota is used up: the classic questions take over.
+    console.error("Question generation failed:", error);
     return Response.json({ error: "Could not generate questions" }, { status: 502 });
   }
 }

@@ -57,9 +57,9 @@ Answer all 36 correctly to earn the 🏅 **Perfect Badge**.
 
 ## 🤖 How Questions Are Made
 
-`src/app/api/questions/route.ts` makes two Claude calls per category:
+`src/app/api/questions/route.ts` makes two Gemini calls per game:
 
-1. **Write:** 12 candidate questions on randomly chosen topics.
+1. **Write:** 11 candidate questions per category on randomly chosen topics.
 2. **Check:** a second call answers each one without seeing the answer key. Questions where it disagrees, is unsure, or finds more than one valid option are thrown away.
 
 If there are not enough verified questions, or the AI is unavailable, the built-in questions in `src/components/Board/Questions.tsx` fill the board.
@@ -74,15 +74,15 @@ If there are not enough verified questions, or the AI is unavailable, the built-
 git clone https://github.com/kaoutarell/pixel-duel-game.git
 cd pixel-duel-game
 npm install
-echo "ANTHROPIC_API_KEY=your-key" > .env.local
+echo "GEMINI_API_KEY=your-key" > .env.local
 npm run dev
 ```
 
-Without a key the game still runs, using the built-in questions.
+Get a free key at https://aistudio.google.com/apikey. Without a key the game still runs, using the built-in questions.
 
 ## 🌍 Deploying
 
-Set `ANTHROPIC_API_KEY` in the Vercel project's environment variables, and set a monthly spend limit in the Claude Console: the question endpoint is public, and its per-visitor limit is only best effort.
+Set `GEMINI_API_KEY` in the Vercel project's environment variables. Keep billing off on the Google project to stay on the free tier; when its daily quota runs out, the game uses the built-in questions.
 
 ## 📜 License
 

@@ -3,21 +3,15 @@ import {
   CATEGORIES,
   PER_CATEGORY,
   shuffle,
-  type Category,
   type Question,
 } from "./game";
 import { getSeenQuestions, rememberQuestions } from "./profile";
 
 export type Deck = { questions: Question[]; aiCount: number };
 
-async function fetchAi(type: Category, signal: AbortSignal): Promise<Question[]> {
+async function fetchAi(signal: AbortSignal): Promise<Question[]> {
   try {
-    const res = await fetch("/api/questions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ category: type }),
-      signal,
-    });
+    const res = await fetch("/api/questions", { method: "POST", signal });
     if (!res.ok) return [];
     return (await res.json()).questions;
   } catch {
@@ -41,17 +35,14 @@ export async function buildDeck(signal: AbortSignal): Promise<Deck> {
     ];
   };
 
+  const fresh = (await fetchAi(signal)).filter((q) => !seen.has(q.question));
   let aiCount = 0;
-  const perCategory = await Promise.all(
-    CATEGORIES.map(async (type) => {
-      const ai = (await fetchAi(type, signal))
-        .filter((q) => !seen.has(q.question))
-        .slice(0, PER_CATEGORY);
-      aiCount += ai.length;
-      const classic = freshFirst(classicQuestions.filter((q) => q.type === type));
-      return [...ai, ...classic].slice(0, PER_CATEGORY);
-    })
-  );
+  const perCategory = CATEGORIES.map((type) => {
+    const ai = fresh.filter((q) => q.type === type).slice(0, PER_CATEGORY);
+    aiCount += ai.length;
+    const classic = freshFirst(classicQuestions.filter((q) => q.type === type));
+    return [...ai, ...classic].slice(0, PER_CATEGORY);
+  });
 
   const questions = shuffle(perCategory.flat()).map((q) => ({
     ...q,
