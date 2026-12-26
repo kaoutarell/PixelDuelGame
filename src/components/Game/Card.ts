@@ -1,8 +1,10 @@
 const cards = [
-  { name: "heart", img: "/assets/cards/heart.png", effect: "reveal" },
-  { name: "fire", img: "/assets/cards/fire.png", effect: "skip" },
-  { name: "diamond", img: "/assets/cards/diamond.png", effect: "final-score" },
-  { name: "moon", img: "/assets/cards/moon.png", effect: "hint" },
-];
+  { name: "heart", img: "/assets/cards/sm/heart.png", effect: "reveal", label: "Reveal" },
+  { name: "fire", img: "/assets/cards/sm/fire.png", effect: "skip", label: "Skip" },
+  { name: "diamond", img: "/assets/cards/sm/diamond.png", effect: "final-score", label: "+1 Point" },
+  { name: "moon", img: "/assets/cards/sm/moon.png", effect: "hint", label: "Hint" },
+] as const;
+
+export type CardEffect = (typeof cards)[number]["effect"];
 
 export default cards;

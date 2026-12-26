@@ -1,4 +1,6 @@
-const Questions = [
+import type { Question } from "@/lib/game";
+
+const Questions: Question[] = [
   {
     type: "math",
     question: "What is 5 + 7?",
@@ -308,8 +310,8 @@ const Questions = [
   },
   {
     type: "general",
-    question: "Which is the longest river in the world?",
-    options: ["Amazon", "Nile", "Yangtze"],
+    question: "Which river flows through Cairo?",
+    options: ["Amazon", "Nile", "Danube"],
     answer: "Nile",
   },
   {
@@ -334,7 +336,7 @@ const Questions = [
   {
     type: "riddle",
     question: "What can fill a room but takes up no space?",
-    options: ["Light", "Air", "Music"],
+    options: ["Light", "Furniture", "Water"],
     answer: "Light",
   },
   {
@@ -346,7 +348,7 @@ const Questions = [
   {
     type: "riddle",
     question: "What has to be broken before you can use it?",
-    options: ["Egg", "Seal", "Lock"],
+    options: ["Egg", "Spoon", "Lamp"],
     answer: "Egg",
   },
   {
@@ -428,12 +430,6 @@ const Questions = [
     question: "I shave every day, but my beard stays the same. What am I?",
     options: ["Barber", "Mirror", "Photograph"],
     answer: "Barber",
-  },
-  {
-    type: "riddle",
-    question: "The more of me you take, the more you leave behind. What am I?",
-    options: ["Footsteps", "Time", "Air"],
-    answer: "Footsteps",
   },
   {
     type: "riddle",

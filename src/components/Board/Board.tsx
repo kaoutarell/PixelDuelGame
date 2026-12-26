@@ -1,134 +1,71 @@
 "use client";
-import React, {
-  useState,
-  useEffect,
-  forwardRef,
-  useImperativeHandle,
-} from "react";
-import Questions from "./Questions";
-import cards from "../Game/Card";
-type Card = (typeof cards)[number];
+import { BOARD_SIZE, type Outcome, type Question } from "@/lib/game";
+import type { Avatar } from "@/lib/profile";
 
-function shuffleArray<T>(arr: T[]): T[] {
-  return arr.sort(() => Math.random() - 0.5);
-}
+type BoardProps = {
+  questions: Question[];
+  outcomes: Outcome[]; // one per finished tile
+  avatar: Avatar;
+  removedOption: string | null; // moon card
+  revealed: boolean; // heart card
+  onAnswer: (option: string) => void;
+};
 
-const Board = forwardRef(function Board(
-  {
-    onCorrect,
-    onWrong,
-    deck,
-    removeCard,
-    setAlertMessage,
-    onAllQuestionsDone,
-  }: any,
-  ref
-) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [showQuestion, setShowQuestion] = useState(false);
-  const [usedHint, setUsedHint] = useState(false);
-  const shuffledQuestions = useState(() =>
-    shuffleArray(Questions).slice(0, 36)
-  )[0];
-  const current = shuffledQuestions[currentIndex] ?? null;
-
-  const [shuffledOptions, setShuffledOptions] = useState<string[]>(
-    current?.options || []
-  );
-
-  useEffect(() => {
-    if (!current) {
-      // Positive end of the game (aka: finished all the tiles)
-      setShowQuestion(false);
-      setShuffledOptions([]); // clear options safely
-      setTimeout(() => {
-        setAlertMessage("✅ All questions answered!");
-      }, 200); // --- slight delay to avoid race conditions
-      return;
-    }
-
-    setShuffledOptions(current.options.sort(() => 0.5 - Math.random()));
-    setShowQuestion(true);
-  }, [currentIndex]);
-
-  useImperativeHandle(ref, () => ({
-    triggerHint: () => useHint(),
-    triggerReveal: () => useReveal(),
-    triggerSkip: () => useSkip(),
-  }));
-
-  const next = () => {
-    setUsedHint(false);
-    setCurrentIndex((i) => i + 1);
-  };
-
-  const useHint = () => {
-    new Audio("sounds/won-boost.mp3").play();
-    removeCard("hint");
-    const wrongOptions = shuffledOptions.filter(
-      (opt) => opt !== current.answer
-    );
-    const toDisable = wrongOptions[0];
-    setShuffledOptions((opts) => opts.map((o) => (o === toDisable ? "" : o)));
-    setUsedHint(true);
-    setAlertMessage(`🌙 One wrong option was removed!`);
-  };
-
-  const useReveal = () => {
-    new Audio("/sounds/retro-notif.mp3").play();
-    removeCard("reveal");
-    setAlertMessage(`💡 The answer was: ${current.answer}`);
-    next();
-  };
-
-  const useSkip = () => {
-    new Audio("/sounds/fire.mp3").play();
-    removeCard("skip");
-    setAlertMessage(`🔥 You skipped the question!`);
-    next();
-  };
-
-  const answerQuestion = (opt: string) => {
-    if (opt === current.answer) {
-      new Audio("/sounds/won-diamond.mp3").play();
-      onCorrect();
-    } else {
-      new Audio("/sounds/lost.mp3").play();
-      onWrong();
-    }
-    next();
-  };
+export default function Board({
+  questions,
+  outcomes,
+  avatar,
+  removedOption,
+  revealed,
+  onAnswer,
+}: BoardProps) {
+  const currentIndex = outcomes.length;
+  const current = questions[currentIndex];
 
   return (
     <div className="board">
-      <div className="grid">
-        {[...Array(36)].map((_, idx) => (
-          <div
-            key={idx}
-            className={`cell ${idx === currentIndex ? "active" : ""}`}
-            style={{
-              backgroundImage: `url(/assets/tiles/${shuffledQuestions[idx]?.type}.png)`,
-            }}
-          />
-        ))}
-      </div>
-      {showQuestion && current && (
-        <div className="question-popup">
+      {current && (
+        <div className="question-popup" key={currentIndex}>
+          <div className="question-meta">
+            Tile {currentIndex + 1}/{BOARD_SIZE} · {current.type}
+          </div>
           <h3>{current.question}</h3>
           <div className="options">
-            {shuffledOptions.map(
-              (opt, i) =>
-                opt !== "" && (
-                  <button key={i} onClick={() => answerQuestion(opt)}>
-                    {opt}
-                  </button>
-                )
-            )}
+            {current.options
+              .filter((opt) => opt !== removedOption)
+              .map((opt) => (
+                <button
+                  key={opt}
+                  className={
+                    revealed && opt === current.answer ? "revealed" : undefined
+                  }
+                  onClick={() => onAnswer(opt)}
+                >
+                  {opt}
+                </button>
+              ))}
           </div>
         </div>
       )}
+      <div className="grid">
+        {questions.map((q, idx) => (
+          <div
+            key={idx}
+            className={`cell ${idx === currentIndex ? "active" : ""} ${
+              outcomes[idx] ?? ""
+            }`}
+            style={{ backgroundImage: `url(/assets/tiles/sm/${q.type}.png)` }}
+          >
+            {idx === currentIndex && (
+              <img
+                src={`/assets/shapes/${avatar}-s.png`}
+                alt="You are here"
+                className="pawn"
+              />
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
-});
-
-export default Board;
+}

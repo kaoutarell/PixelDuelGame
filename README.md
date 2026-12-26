@@ -1,8 +1,8 @@
 # 🎮 Pixel Duel
 
-![Next.js](https://img.shields.io/badge/Next.js-13.4-blue?logo=next.js)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)
-![TypeScript](https://img.shields.io/badge/TypeScript-4.x-3178C6?logo=typescript)
+![Next.js](https://img.shields.io/badge/Next.js-15.5-blue?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 ![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red)
 ![Platform](https://img.shields.io/badge/Platform-Web-222?logo=web)
@@ -13,9 +13,9 @@
 
 ## 🛠️ Tech Stack
 
-- ![Next.js](https://img.shields.io/badge/Next.js-13.4-blue?logo=next.js) **Next.js**
-- ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react) **React**
-- ![TypeScript](https://img.shields.io/badge/TypeScript-4.x-3178C6?logo=typescript) **TypeScript**
+- ![Next.js](https://img.shields.io/badge/Next.js-15.5-blue?logo=next.js) **Next.js**
+- ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react) **React**
+- ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript) **TypeScript**
 - 🎨 CSS Modules & pixel-style design
 - 🖼️ Static assets (sprites, tiles, and sound effects)
 
@@ -23,82 +23,66 @@
 
 ## 🚀 Gameplay Overview
 
-### 🎯 Objective
+1. **Enter your name.** Your profile, pawn and history are saved in this browser under that name.
+2. **Wait for the deck.** The AI writes new questions; the 20-minute timer starts once they are ready.
+3. **Answer 36 tiles:** 9 each of math, physics, general knowledge and riddles. One point per correct answer.
+4. **Reach 10 points to win.** The game ends when every tile is done, time runs out, or you press **Finish**.
+5. **See your result:** win or loss, your level of intellect, then try again or open your history.
 
-Answer 36 questions correctly within the 20-minute time limit. Use bonus cards wisely to skip, reveal, or narrow down answers. Earn a badge for a perfect game (0 mistakes)!
+## 🃏 Bonus Cards
 
-### 🧠 How It Works
+Tap a card to use it. Each card works **once** per game.
 
-1. **Start the Game:** Enter your name and begin the game.
-2. **Answer Questions:** Each tile on the board represents a question.
-3. **Score Points:** Correct answers earn points. Total possible score: 36 (+1 bonus if "Final Score" card is used).
-4. **Use Cards:**
-   - 🔥 Fire → Skip a question
-   - 💡 Heart → Reveal the correct answer
-   - 🌙 Moon → Remove one wrong answer
-   - 💎 Diamond → Adds +1 bonus to your final score _(if used before ending)_
-5. **Finish the Game:** Either let the timer run out or click **Finish** to end early.
-6. **Game Over Alert:** See your result, score, and badge (if earned), then return to the landing screen.
+| Card       | Effect                                                  |
+| ---------- | ------------------------------------------------------- |
+| ❤️ Heart   | Makes the right answer glow (you still tap it to score) |
+| 🔥 Fire    | Skips the current question                              |
+| 🌙 Moon    | Removes one wrong answer                                |
+| 💎 Diamond | Adds +1 to your score                                   |
 
----
+## 🧠 Levels of Intellect
 
-## 🃏 Bonus Card System
+| Score | Level             |
+| ----- | ----------------- |
+| 33+   | 👑 Pixel Genius   |
+| 26-32 | 🧠 Master Mind    |
+| 18-25 | 🔮 Sharp Mage     |
+| 10-17 | ⭐ Clever Cadet   |
+| 5-9   | 🌱 Curious Sprite |
+| 0-4   | 💤 Sleepy Pixel   |
 
-Cards can be used by clicking on them. Each card can **only** be used once.
-
-| Card Name | Icon | Effect                         |
-| --------- | ---- | ------------------------------ |
-| Heart     | 💡   | Reveals the correct answer     |
-| Fire      | 🔥   | Skips the current question     |
-| Moon      | 🌙   | Removes one wrong answer       |
-| Diamond   | 💎   | Adds +1 to final score if used |
-
-> Cards disappear from the deck once used.
+Answer all 36 correctly to earn the 🏅 **Perfect Badge**.
 
 ---
 
-## 🏆 Badge System
+## 🤖 How Questions Are Made
 
-- Earn a 🏅 **Perfect Badge** if you answer all 36 questions correctly **without using a wrong answer**.
-- The badge is shown on the results screen.
+`src/app/api/questions/route.ts` makes two Claude calls per category:
 
----
+1. **Write:** 12 candidate questions on randomly chosen topics.
+2. **Check:** a second call answers each one without seeing the answer key. Questions where it disagrees, is unsure, or finds more than one valid option are thrown away.
 
-## 🧩 Components Breakdown
+If there are not enough verified questions, or the AI is unavailable, the built-in questions in `src/components/Board/Questions.tsx` fill the board.
 
-### `Game.tsx`
+## 💾 Data Storage
 
-- Core game logic
-- Handles timer, score, card usage, and game over
-- Triggers the `Board` via `ref`
+`src/lib/profile.ts` keeps profiles and history in the browser's `localStorage`. They do not sync between devices, and clearing browser data removes them.
 
-### `Board.tsx`
-
-- Manages current question, shuffles answers
-- Exposes `triggerHint`, `triggerReveal`, `triggerSkip` to parent
-- Tracks card effects visually and logically
-
-### `Alert.tsx`
-
-- Popup component (customized alert to replace the **UGLY** browser alert)
-- Used for final score messages or alerts (like time warnings)
-
-## 🧪 Development Notes
-
-- Audio effects are triggered on correct/wrong answers and card usage.
-- Board tracks current progress with an active tile and grid.
-- Game logic prevents multiple uses of a single card.
-- Final score includes conditional logic for using the "final-score" card (very optional).
-- Game returns to the landing page after result alert is dismissed.
-
-## How to Run Locally ?
+## 🧪 Running Locally
 
 ```
-git clone https://github.com/your-username/pixel-duel.git
-cd pixel-duel
+git clone https://github.com/kaoutarell/pixel-duel-game.git
+cd pixel-duel-game
 npm install
+echo "ANTHROPIC_API_KEY=your-key" > .env.local
 npm run dev
 ```
+
+Without a key the game still runs, using the built-in questions.
+
+## 🌍 Deploying
+
+Set `ANTHROPIC_API_KEY` in the Vercel project's environment variables, and set a monthly spend limit in the Claude Console: the question endpoint is public, and its per-visitor limit is only best effort.
 
 ## 📜 License
 

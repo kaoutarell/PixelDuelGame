@@ -8,26 +8,27 @@ export default function Rules({ onClose }: { onClose: () => void }) {
       <div className="rules-modal pixel-border">
         <h2>📜 How the Game Works</h2>
         <ul>
-          <li>🎯 You must answer 36 questions correctly on a 6x6 board.</li>
+          <li>🎯 Answer fresh AI questions on a 6x6 board of 36 tiles.</li>
           <li>⏳ You have 20 minutes to finish the game.</li>
-          <li>💎 Earn score for each correct answer.</li>
+          <li>💎 Earn a point for each correct answer. Reach 10 to win!</li>
           <li>
-            💡 Use bonus cards:
+            🃏 Tap a bonus card to use it (once per game):
             <ul>
               <li>
                 🔥 <strong>Fire</strong> — Skip the question
               </li>
               <li>
-                ❤️ <strong>Heart</strong> — Reveal the answer
+                ❤️ <strong>Heart</strong> — Make the right answer glow
               </li>
               <li>
                 🌙 <strong>Moon</strong> — Remove one wrong answer
               </li>
               <li>
-                💎 <strong>Diamond</strong> — Bonus point at the end
+                💎 <strong>Diamond</strong> — +1 bonus point
               </li>
             </ul>
           </li>
+          <li>🧠 Your score sets your level, from Sleepy Pixel to Pixel Genius.</li>
           <li>🏅 Answer all correctly with no errors to earn a badge!</li>
         </ul>
         <button className="button" onClick={onClose}>
