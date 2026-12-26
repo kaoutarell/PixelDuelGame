@@ -28,7 +28,7 @@
 1. **Enter your name.** Your profile, pawn and history are saved in this browser under that name.
 2. **Wait for the deck.** The AI writes new questions; the 20-minute timer starts once they are ready.
 3. **Answer 36 tiles:** 9 each of math, physics, general knowledge and riddles. One point per correct answer.
-4. **Reach 10 points to win.** The game ends when every tile is done, time runs out, or you press **Finish**.
+4. **Reach 10 points to win, with fewer than 5 mistakes.** The 5th mistake ends the game as a loss, whatever the score. The game also ends when every tile is done, time runs out, or you press **Finish**.
 5. **See your result:** win or loss, your level of intellect, then try again or open your history.
 
 ## 🃏 Bonus Cards
@@ -39,7 +39,7 @@ Tap a card to use it. Each card works **once** per game.
 | ---------- | ------------------------------------------------------- |
 | ❤️ Heart   | Makes the right answer glow (you still tap it to score) |
 | 🔥 Fire    | Skips the current question                              |
-| 🌙 Moon    | Removes one wrong answer                                |
+| 🌙 Moon    | Removes one wrong answer, and one mistake if you have any |
 | 💎 Diamond | Adds +1 to your score                                   |
 
 ## 🧠 Levels of Intellect

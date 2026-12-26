@@ -244,6 +244,28 @@ h3 {
   font-size: 1.1rem;
 }
 
+.mistakes {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 0.6rem;
+  font-size: 1.1rem;
+}
+.pip {
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  background: #00000055;
+}
+.pip:first-of-type {
+  margin-left: 4px;
+}
+.pip.lost {
+  background: var(--red);
+  box-shadow: 0 0 6px var(--red);
+}
+
 .deck-tag {
   margin-bottom: 0.6rem;
   opacity: 0.9;

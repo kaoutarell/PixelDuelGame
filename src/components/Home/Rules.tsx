@@ -11,6 +11,7 @@ export default function Rules({ onClose }: { onClose: () => void }) {
           <li>🎯 Answer fresh AI questions on a 6x6 board of 36 tiles.</li>
           <li>⏳ You have 20 minutes to finish the game.</li>
           <li>💎 Earn a point for each correct answer. Reach 10 to win!</li>
+          <li>❌ 5 mistakes and it&apos;s game over, whatever your score!</li>
           <li>
             🃏 Tap a bonus card to use it (once per game):
             <ul>
@@ -21,7 +22,8 @@ export default function Rules({ onClose }: { onClose: () => void }) {
                 ❤️ <strong>Heart</strong> — Make the right answer glow
               </li>
               <li>
-                🌙 <strong>Moon</strong> — Remove one wrong answer
+                🌙 <strong>Moon</strong> — Remove one wrong answer, and one
+                mistake if you have any
               </li>
               <li>
                 💎 <strong>Diamond</strong> — +1 bonus point

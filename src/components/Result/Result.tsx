@@ -2,6 +2,7 @@
 import {
   BOARD_SIZE,
   LEVELS,
+  MAX_MISTAKES,
   WIN_SCORE,
   formatTime,
   getLevel,
@@ -34,8 +35,16 @@ export default function Result({
       </h1>
       <p className="result-line">
         {playerName}, you scored <strong>{result.score}</strong>/{BOARD_SIZE}
-        {!result.win && ` (${WIN_SCORE} needed to win)`}
+        {!result.win &&
+          !result.gameOver &&
+          ` (${WIN_SCORE} needed to win)`}
       </p>
+
+      {result.gameOver && (
+        <p className="result-line">
+          ❌ Game over: you reached {MAX_MISTAKES} mistakes.
+        </p>
+      )}
 
       <div className="level-card pixel-border">
         <div className="level-icon">{level.icon}</div>

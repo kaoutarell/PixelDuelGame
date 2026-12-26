@@ -14,6 +14,7 @@ export const BOARD_SIZE = 36;
 export const PER_CATEGORY = BOARD_SIZE / CATEGORIES.length;
 export const GAME_SECONDS = 20 * 60;
 export const WIN_SCORE = 10;
+export const MAX_MISTAKES = 5; // reaching this ends the game as a loss
 
 export type GameResult = {
   playedAt: string; // ISO date
@@ -23,6 +24,7 @@ export type GameResult = {
   skipped: number;
   secondsUsed: number;
   win: boolean;
+  gameOver?: boolean; // ended by too many mistakes (absent in older saved games)
   perfect: boolean; // all 36 correct
 };
 
@@ -34,12 +36,13 @@ export type Level = {
   message: string;
 };
 
-// Highest first. The two lowest levels sit below WIN_SCORE.
+// Highest first. Levels follow the score alone, so a game lost on mistakes can
+// still earn a high one. The two lowest sit below WIN_SCORE.
 export const LEVELS: Level[] = [
   { min: 33, name: "Pixel Genius", icon: "👑", verdict: "Outstanding!", message: "Legendary run. The board bows to you." },
   { min: 26, name: "Master Mind", icon: "🧠", verdict: "Very well done!", message: "Very few tiles can fool you." },
   { min: 18, name: "Sharp Mage", icon: "🔮", verdict: "Well done!", message: "Strong play. The next level is within reach." },
-  { min: WIN_SCORE, name: "Clever Cadet", icon: "⭐", verdict: "Not bad!", message: "You made it, but there is room to grow." },
+  { min: WIN_SCORE, name: "Clever Cadet", icon: "⭐", verdict: "Not bad!", message: "A solid brain, with room to grow." },
   { min: 5, name: "Curious Sprite", icon: "🌱", verdict: "Rough round", message: "You are warming up. Try again!" },
   { min: 0, name: "Sleepy Pixel", icon: "💤", verdict: "That went badly", message: "Every genius starts at tile one. Try again!" },
 ];
